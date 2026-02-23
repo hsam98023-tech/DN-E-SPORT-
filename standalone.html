@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clan DN Chat - Discord Style</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        discord: {
+                            dark: '#36393f',
+                            darker: '#2f3136',
+                            darkest: '#202225',
+                            light: '#4f545c',
+                            primary: '#5865F2',
+                            primaryHover: '#4752C4',
+                            text: '#dcddde',
+                            muted: '#72767d',
+                            danger: '#ed4245'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #2f3136;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #202225;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4f545c;
+        }
+        .message-group:hover .delete-btn {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-discord-dark text-discord-text font-sans h-screen overflow-hidden flex flex-col">
+
+    <!-- Auth Screen -->
+    <div id="auth-screen" class="flex-1 flex items-center justify-center bg-discord-darker p-4">
+        <div class="bg-discord-dark p-8 rounded-lg shadow-lg w-full max-w-md">
+            <div class="text-center mb-6">
+                <h1 class="text-2xl font-bold text-white mb-2">مرحباً بك في Clan DN</h1>
+                <p class="text-discord-muted" id="auth-subtitle">سجل دخولك للبدء</p>
+            </div>
+
+            <div id="auth-error" class="hidden mb-4 p-3 bg-discord-danger/20 border border-discord-danger rounded text-discord-danger text-sm text-center"></div>
+
+            <form id="auth-form" class="space-y-4">
+                <div id="name-field" class="hidden">
+                    <label class="block text-xs font-bold text-discord-muted uppercase mb-1">اسم المستخدم</label>
+                    <input type="text" id="name-input" class="w-full bg-discord-darkest text-white rounded p-2.5 focus:outline-none focus:ring-2 focus:ring-discord-primary">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-discord-muted uppercase mb-1">البريد الإلكتروني</label>
+                    <input type="email" id="email-input" required class="w-full bg-discord-darkest text-white rounded p-2.5 focus:outline-none focus:ring-2 focus:ring-discord-primary">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-discord-muted uppercase mb-1">كلمة المرور</label>
+                    <input type="password" id="password-input" required class="w-full bg-discord-darkest text-white rounded p-2.5 focus:outline-none focus:ring-2 focus:ring-discord-primary">
+                </div>
+
+                <button type="submit" id="submit-btn" class="w-full bg-discord-primary hover:bg-discord-primaryHover text-white font-medium py-2.5 rounded transition-colors mt-2">
+                    تسجيل الدخول
+                </button>
+            </form>
+
+            <div class="mt-4 text-sm">
+                <span class="text-discord-muted" id="toggle-text">تحتاج إلى حساب؟</span>
+                <button type="button" id="toggle-auth-btn" class="text-discord-primary hover:underline">سجل الآن</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat Screen -->
+    <div id="chat-screen" class="hidden flex-1 flex flex-col h-full">
+        <!-- Header -->
+        <header class="h-12 border-b border-discord-darkest flex items-center justify-between px-4 bg-discord-dark shadow-sm shrink-0">
+            <div class="flex items-center gap-2">
+                <span class="text-discord-muted text-xl">#</span>
+                <h2 class="font-bold text-white">الدردشة-العامة</h2>
+            </div>
+            <div class="flex items-center gap-4">
+                <span id="current-username" class="text-sm font-medium"></span>
+                <button id="logout-btn" class="text-discord-muted hover:text-discord-danger transition-colors" title="تسجيل الخروج">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Messages -->
+        <main id="messages-container" class="flex-1 overflow-y-auto p-4 space-y-4">
+            <!-- Messages will be injected here -->
+        </main>
+
+        <!-- Input Area -->
+        <footer class="p-4 shrink-0">
+            <div class="bg-discord-light rounded-lg p-2">
+                <!-- Emoji Bar -->
+                <div class="flex gap-2 mb-2 px-2 border-b border-discord-darkest/30 pb-2">
+                    <button type="button" class="emoji-btn hover:bg-discord-darkest/50 p-1 rounded transition-colors text-xl" data-emoji="🔥">🔥</button>
+                    <button type="button" class="emoji-btn hover:bg-discord-darkest/50 p-1 rounded transition-colors text-xl" data-emoji="😂">😂</button>
+                    <button type="button" class="emoji-btn hover:bg-discord-darkest/50 p-1 rounded transition-colors text-xl" data-emoji="❤️">❤️</button>
+                    <button type="button" class="emoji-btn hover:bg-discord-darkest/50 p-1 rounded transition-colors text-xl" data-emoji="👍">👍</button>
+                </div>
+                
+                <form id="message-form" class="flex items-center gap-2 px-2">
+                    <input type="text" id="message-input" placeholder="المراسلة في #الدردشة-العامة" class="flex-1 bg-transparent text-white focus:outline-none placeholder-discord-muted">
+                    <button type="submit" class="text-discord-muted hover:text-white transition-colors p-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rotate-180"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                </form>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Firebase Logic -->
+    <script type="module">
+        // Using standard ES modules from CDN to avoid network/bundler issues in Acode
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+        import { getDatabase, ref, push, onValue, serverTimestamp, query, limitToLast, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAK2_yEZjnQlh1kecTT4YhXqnypmbIvauU",
+            authDomain: "dn--clan.firebaseapp.com",
+            databaseURL: "https://dn--clan-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "dn--clan",
+            storageBucket: "dn--clan.firebasestorage.app",
+            messagingSenderId: "512950012763",
+            appId: "1:512950012763:web:73ec664e3c6051a53ce87e",
+            measurementId: "G-3CCRYML910"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+
+        // DOM Elements
+        const authScreen = document.getElementById('auth-screen');
+        const chatScreen = document.getElementById('chat-screen');
+        const authForm = document.getElementById('auth-form');
+        const emailInput = document.getElementById('email-input');
+        const passwordInput = document.getElementById('password-input');
+        const nameInput = document.getElementById('name-input');
+        const nameField = document.getElementById('name-field');
+        const submitBtn = document.getElementById('submit-btn');
+        const toggleAuthBtn = document.getElementById('toggle-auth-btn');
+        const toggleText = document.getElementById('toggle-text');
+        const authSubtitle = document.getElementById('auth-subtitle');
+        const authError = document.getElementById('auth-error');
+        const logoutBtn = document.getElementById('logout-btn');
+        const currentUsername = document.getElementById('current-username');
+        const messageForm = document.getElementById('message-form');
+        const messageInput = document.getElementById('message-input');
+        const messagesContainer = document.getElementById('messages-container');
+        const emojiBtns = document.querySelectorAll('.emoji-btn');
+
+        let isLogin = true;
+        let currentUser = null;
+
+        // Toggle Auth Mode
+        toggleAuthBtn.addEventListener('click', () => {
+            isLogin = !isLogin;
+            if (isLogin) {
+                nameField.classList.add('hidden');
+                nameInput.required = false;
+                submitBtn.textContent = 'تسجيل الدخول';
+                toggleText.textContent = 'تحتاج إلى حساب؟';
+                toggleAuthBtn.textContent = 'سجل الآن';
+                authSubtitle.textContent = 'سجل دخولك للبدء';
+            } else {
+                nameField.classList.remove('hidden');
+                nameInput.required = true;
+                submitBtn.textContent = 'إنشاء حساب';
+                toggleText.textContent = 'لديك حساب بالفعل؟';
+                toggleAuthBtn.textContent = 'تسجيل الدخول';
+                authSubtitle.textContent = 'أنشئ حسابك وانضم للكلان';
+            }
+            authError.classList.add('hidden');
+        });
+
+        // Handle Auth Submit
+        authForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            authError.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'جاري التحميل...';
+
+            try {
+                if (isLogin) {
+                    await signInWithEmailAndPassword(auth, emailInput.value, passwordInput.value);
+                } else {
+                    const userCredential = await createUserWithEmailAndPassword(auth, emailInput.value, passwordInput.value);
+                    await updateProfile(userCredential.user, {
+                        displayName: nameInput.value
+                    });
+                    // Force reload to get updated profile
+                    await auth.currentUser.reload();
+                }
+            } catch (error) {
+                console.error(error);
+                authError.textContent = getErrorMessage(error.code);
+                authError.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = isLogin ? 'تسجيل الدخول' : 'إنشاء حساب';
+            }
+        });
+
+        // Handle Logout
+        logoutBtn.addEventListener('click', () => {
+            signOut(auth);
+        });
+
+        // Auth State Observer
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                authScreen.classList.add('hidden');
+                chatScreen.classList.remove('hidden');
+                currentUsername.textContent = user.displayName || 'عضو الكلان';
+                loadMessages();
+            } else {
+                currentUser = null;
+                authScreen.classList.remove('hidden');
+                chatScreen.classList.add('hidden');
+                messagesContainer.innerHTML = '';
+            }
+        });
+
+        // Format Time
+        function formatTime(timestamp) {
+            if (!timestamp) return '';
+            const date = new Date(timestamp);
+            const today = new Date();
+            const isToday = date.getDate() === today.getDate() && date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear();
+            
+            const timeStr = date.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+            return isToday ? \`اليوم في \${timeStr}\` : \`\${date.toLocaleDateString('ar-EG')} \${timeStr}\`;
+        }
+
+        // Generate Avatar Color based on name
+        function getAvatarColor(name) {
+            const colors = ['bg-red-500', 'bg-blue-500', 'bg-green-500', 'bg-yellow-500', 'bg-purple-500', 'bg-pink-500', 'bg-indigo-500'];
+            let hash = 0;
+            for (let i = 0; i < name.length; i++) {
+                hash = name.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            return colors[Math.abs(hash) % colors.length];
+        }
+
+        // Load Messages
+        let unsubscribeMessages = null;
+        function loadMessages() {
+            if (unsubscribeMessages) unsubscribeMessages();
+            
+            const messagesRef = ref(db, 'messages');
+            const q = query(messagesRef, limitToLast(100));
+
+            unsubscribeMessages = onValue(q, (snapshot) => {
+                messagesContainer.innerHTML = '';
+                const data = snapshot.val();
+                
+                if (data) {
+                    let lastUid = null;
+                    let lastTime = null;
+
+                    Object.entries(data).forEach(([key, msg]) => {
+                        const isMe = msg.uid === currentUser.uid;
+                        const msgTime = msg.timestamp ? new Date(msg.timestamp).getTime() : 0;
+                        
+                        // Group messages if same user and within 5 minutes
+                        const isGrouped = lastUid === msg.uid && (msgTime - lastTime < 300000);
+                        
+                        const msgDiv = document.createElement('div');
+                        msgDiv.className = \`message-group flex gap-4 hover:bg-discord-darkest/30 py-1 px-2 -mx-2 rounded relative group \${isGrouped ? 'mt-0' : 'mt-4'}\`;
+                        
+                        const deleteBtnHtml = isMe ? \`
+                            <button onclick="deleteMessage('\${key}')" class="delete-btn opacity-0 absolute left-4 top-2 bg-discord-darkest border border-discord-darker text-discord-danger hover:bg-discord-danger hover:text-white p-1.5 rounded transition-all shadow-sm" title="حذف الرسالة">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </button>
+                        \` : '';
+
+                        if (isGrouped) {
+                            msgDiv.innerHTML = \`
+                                <div class="w-10 flex-shrink-0 text-center">
+                                    <span class="text-[10px] text-discord-muted opacity-0 group-hover:opacity-100">\${formatTime(msg.timestamp).split(' ')[2] || ''}</span>
+                                </div>
+                                <div class="flex-1">
+                                    <p class="text-discord-text break-words">\${escapeHtml(msg.text)}</p>
+                                </div>
+                                \${deleteBtnHtml}
+                            \`;
+                        } else {
+                            const avatarColor = getAvatarColor(msg.displayName || 'ع');
+                            const initial = (msg.displayName || 'ع').charAt(0).toUpperCase();
+                            
+                            msgDiv.innerHTML = \`
+                                <div class="w-10 h-10 rounded-full \${avatarColor} flex items-center justify-center text-white font-bold flex-shrink-0 mt-0.5">
+                                    \${initial}
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-baseline gap-2">
+                                        <span class="font-medium text-white hover:underline cursor-pointer">\${escapeHtml(msg.displayName || 'عضو الكلان')}</span>
+                                        <span class="text-xs text-discord-muted">\${formatTime(msg.timestamp)}</span>
+                                    </div>
+                                    <p class="text-discord-text break-words mt-0.5">\${escapeHtml(msg.text)}</p>
+                                </div>
+                                \${deleteBtnHtml}
+                            \`;
+                        }
+
+                        messagesContainer.appendChild(msgDiv);
+                        lastUid = msg.uid;
+                        lastTime = msgTime;
+                    });
+                    
+                    // Scroll to bottom
+                    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                } else {
+                    messagesContainer.innerHTML = \`
+                        <div class="h-full flex flex-col items-center justify-center text-discord-muted space-y-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="opacity-20"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                            <p>مرحباً بك في بداية #الدردشة-العامة!</p>
+                        </div>
+                    \`;
+                }
+            });
+        }
+
+        // Send Message
+        messageForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = messageInput.value.trim();
+            if (!text) return;
+
+            messageInput.value = '';
+            
+            try {
+                const messagesRef = ref(db, 'messages');
+                await push(messagesRef, {
+                    text: text,
+                    uid: currentUser.uid,
+                    displayName: currentUser.displayName || 'عضو الكلان',
+                    timestamp: serverTimestamp(),
+                });
+            } catch (error) {
+                console.error("Error sending message:", error);
+                alert("فشل إرسال الرسالة. يرجى التحقق من اتصالك.");
+            }
+        });
+
+        // Delete Message (Global function to be called from inline onclick)
+        window.deleteMessage = async (messageId) => {
+            if (confirm('هل أنت متأكد من حذف هذه الرسالة؟')) {
+                try {
+                    const messageRef = ref(db, \`messages/\${messageId}\`);
+                    await remove(messageRef);
+                } catch (error) {
+                    console.error("Error deleting message:", error);
+                    alert("فشل حذف الرسالة.");
+                }
+            }
+        };
+
+        // Emoji Buttons
+        emojiBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const emoji = btn.getAttribute('data-emoji');
+                messageInput.value += emoji;
+                messageInput.focus();
+            });
+        });
+
+        // Helpers
+        function escapeHtml(unsafe) {
+            return (unsafe || '').toString()
+                 .replace(/&/g, "&amp;")
+                 .replace(/</g, "&lt;")
+                 .replace(/>/g, "&gt;")
+                 .replace(/"/g, "&quot;")
+                 .replace(/'/g, "&#039;");
+        }
+
+        function getErrorMessage(code) {
+            switch (code) {
+                case 'auth/email-already-in-use': return 'هذا البريد الإلكتروني مستخدم بالفعل.';
+                case 'auth/invalid-email': return 'البريد الإلكتروني غير صالح.';
+                case 'auth/weak-password': return 'كلمة المرور ضعيفة جداً.';
+                case 'auth/user-not-found':
+                case 'auth/wrong-password':
+                case 'auth/invalid-credential': return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+                case 'auth/network-request-failed': return 'خطأ في الاتصال بالشبكة. يرجى التحقق من الإنترنت.';
+                default: return 'حدث خطأ أثناء المصادقة.';
+            }
+        }
+    </script>
+</body>
+</html>

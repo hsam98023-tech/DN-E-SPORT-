@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clan DN - Discord Style</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .discord-scrollbar::-webkit-scrollbar { width: 8px; }
+        .discord-scrollbar::-webkit-scrollbar-track { background: #2e3338; }
+        .discord-scrollbar::-webkit-scrollbar-thumb { background: #202225; border-radius: 4px; }
+        .discord-scrollbar::-webkit-scrollbar-thumb:hover { background: #18191c; }
+    </style>
+</head>
+<body class="bg-[#36393f] text-[#dcddde]">
+    <div id="app" class="h-screen flex flex-col overflow-hidden">
+        <!-- Loading State -->
+        <div id="loading" class="fixed inset-0 bg-[#2f3136] flex items-center justify-center z-[100]">
+            <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#5865f2]"></div>
+        </div>
+
+        <!-- Auth Screen -->
+        <div id="auth-screen" class="hidden fixed inset-0 bg-[#2f3136] flex items-center justify-center p-4">
+            <div class="w-full max-w-[480px] bg-[#36393f] p-8 rounded-lg shadow-xl">
+                <div class="text-center mb-8">
+                    <h1 id="auth-title" class="text-2xl font-bold text-white mb-2">مرحباً بك مرة أخرى!</h1>
+                    <p id="auth-subtitle" class="text-[#b9bbbe]">نحن سعداء جداً برؤيتك مرة أخرى!</p>
+                </div>
+                <form id="auth-form" class="space-y-4">
+                    <div id="name-field" class="hidden">
+                        <label class="block text-xs font-bold text-[#b9bbbe] uppercase mb-2">الاسم</label>
+                        <input type="text" id="auth-name" class="w-full bg-[#202225] text-white p-3 rounded border-none focus:ring-2 focus:ring-[#5865f2] outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#b9bbbe] uppercase mb-2">البريد الإلكتروني</label>
+                        <input type="email" id="auth-email" required class="w-full bg-[#202225] text-white p-3 rounded border-none focus:ring-2 focus:ring-[#5865f2] outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#b9bbbe] uppercase mb-2">كلمة المرور</label>
+                        <input type="password" id="auth-password" required class="w-full bg-[#202225] text-white p-3 rounded border-none focus:ring-2 focus:ring-[#5865f2] outline-none">
+                    </div>
+                    <button type="submit" id="auth-submit" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white font-bold py-3 rounded transition-colors">تسجيل الدخول</button>
+                    <p class="text-sm text-[#72767d] mt-4">
+                        <span id="auth-switch-text">تحتاج إلى حساب؟</span>
+                        <a href="#" id="auth-switch" class="text-[#00aff4] hover:underline">سجل الآن</a>
+                    </p>
+                </form>
+            </div>
+        </div>
+
+        <!-- Main Chat App -->
+        <div id="chat-app" class="hidden h-full flex overflow-hidden">
+            <!-- Sidebar -->
+            <aside class="w-64 bg-[#2f3136] flex flex-col flex-shrink-0">
+                <div class="h-12 px-4 flex items-center shadow-sm border-b border-[#26272d] font-bold text-white">
+                    Clan DN
+                </div>
+                <div class="flex-1 overflow-y-auto p-2 space-y-1 discord-scrollbar">
+                    <div class="px-2 py-4 text-xs font-bold text-[#8e9297] uppercase tracking-wider">القنوات النصية</div>
+                    <div class="flex items-center gap-2 px-2 py-1.5 rounded bg-[#393d43] text-white cursor-pointer group">
+                        <span class="text-[#8e9297] text-xl">#</span>
+                        <span>العامة</span>
+                    </div>
+                    <div class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-[#34373c] text-[#8e9297] hover:text-[#dcddde] cursor-pointer group transition-colors">
+                        <span class="text-[#8e9297] text-xl">#</span>
+                        <span>الاقتراحات</span>
+                    </div>
+                </div>
+                <!-- User Profile Bar -->
+                <div class="bg-[#292b2f] p-2 flex items-center justify-between">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="relative flex-shrink-0">
+                            <img id="user-avatar" src="https://picsum.photos/32/32" class="w-8 h-8 rounded-full object-cover">
+                            <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#292b2f] bg-[#3ba55d]"></div>
+                        </div>
+                        <div class="flex flex-col min-w-0">
+                            <span id="user-name" class="text-xs font-bold text-white truncate">User</span>
+                            <span class="text-[10px] text-[#b9bbbe]">#0001</span>
+                        </div>
+                    </div>
+                    <div class="flex gap-1">
+                        <button id="settings-btn" class="p-1.5 hover:bg-[#3f4147] rounded text-[#b9bbbe] hover:text-[#dcddde]"><i data-lucide="settings" class="w-4 h-4"></i></button>
+                        <button id="logout-btn" class="p-1.5 hover:bg-[#3f4147] rounded text-[#b9bbbe] hover:text-[#ed4245]"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Chat Content -->
+            <main class="flex-1 flex flex-col bg-[#36393f] min-w-0">
+                <!-- Header -->
+                <header class="h-12 px-4 flex items-center justify-between shadow-sm border-b border-[#26272d] flex-shrink-0">
+                    <div class="flex items-center gap-2 font-bold text-white">
+                        <span class="text-[#8e9297] text-xl">#</span>
+                        <span>العامة</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="relative">
+                            <input type="text" id="search-input" placeholder="بحث" class="bg-[#202225] text-xs text-[#dcddde] py-1 px-2 rounded w-36 focus:w-60 transition-all outline-none">
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Messages -->
+                <div id="messages-container" class="flex-1 overflow-y-auto p-4 space-y-4 discord-scrollbar flex flex-col">
+                    <!-- Messages will be injected here -->
+                </div>
+
+                <!-- Typing Indicator -->
+                <div id="typing-indicator" class="px-4 py-1 text-xs text-[#b9bbbe] h-6 italic"></div>
+
+                <!-- Input Area -->
+                <div class="px-4 pb-6">
+                    <div id="reply-preview" class="hidden bg-[#2f3136] p-2 rounded-t-lg border-x border-t border-[#26272d] flex items-center justify-between">
+                        <div class="flex items-center gap-2 text-xs overflow-hidden">
+                            <i data-lucide="corner-up-left" class="w-3 h-3 text-[#b9bbbe]"></i>
+                            <span class="text-[#b9bbbe]">الرد على <span id="reply-name" class="font-bold"></span>:</span>
+                            <span id="reply-text" class="text-[#8e9297] truncate"></span>
+                        </div>
+                        <button id="cancel-reply" class="text-[#b9bbbe] hover:text-white"><i data-lucide="x" class="w-3 h-3"></i></button>
+                    </div>
+                    <div class="bg-[#40444b] rounded-lg flex items-center p-2 gap-2">
+                        <button id="image-btn" class="p-2 text-[#b9bbbe] hover:text-[#dcddde]"><i data-lucide="plus-circle" class="w-6 h-6"></i></button>
+                        <input type="file" id="image-input" class="hidden" accept="image/*">
+                        <input type="text" id="message-input" placeholder="اكتب رسالة في #العامة" class="flex-1 bg-transparent text-white outline-none py-2">
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- Settings Modal -->
+        <div id="settings-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+            <div class="w-full max-w-md bg-[#36393f] rounded-lg overflow-hidden shadow-2xl">
+                <div class="p-6 border-b border-[#26272d] flex justify-between items-center">
+                    <h2 class="text-xl font-bold text-white">إعدادات المستخدم</h2>
+                    <button id="close-settings" class="text-[#b9bbbe] hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button>
+                </div>
+                <div class="p-6 space-y-6">
+                    <div class="flex flex-col items-center gap-4">
+                        <div class="relative group cursor-pointer" id="avatar-upload-trigger">
+                            <img id="settings-avatar" src="https://picsum.photos/80/80" class="w-20 h-20 rounded-full object-cover">
+                            <div class="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <i data-lucide="camera" class="text-white w-6 h-6"></i>
+                            </div>
+                        </div>
+                        <input type="file" id="avatar-input" class="hidden" accept="image/*">
+                        <p class="text-xs text-[#b9bbbe]">انقر لتغيير الصورة</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#b9bbbe] uppercase mb-2">اسم العرض</label>
+                        <input type="text" id="settings-name" class="w-full bg-[#202225] text-white p-3 rounded border-none focus:ring-2 focus:ring-[#5865f2] outline-none">
+                    </div>
+                    <button id="save-settings" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white font-bold py-3 rounded transition-colors">حفظ التغييرات</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyAK2_yEZjnQlh1kecTT4YhXqnypmbIvauU",
+            authDomain: "dn--clan.firebaseapp.com",
+            databaseURL: "https://dn--clan-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "dn--clan",
+            storageBucket: "dn--clan.firebasestorage.app",
+            messagingSenderId: "512950012763",
+            appId: "1:512950012763:web:73ec664e3c6051a53ce87e",
+            measurementId: "G-3CCRYML910"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+        const IMGBB_API_KEY = "9b837606d788f4d7ec3028cff970b5bc";
+
+        // State
+        let currentUser = null;
+        let replyingTo = null;
+        let isRecording = false;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let recordingStartTime = 0;
+        let recordingInterval = null;
+
+        // DOM Elements
+        const loading = document.getElementById('loading');
+        const authScreen = document.getElementById('auth-screen');
+        const chatApp = document.getElementById('chat-app');
+        const messagesContainer = document.getElementById('messages-container');
+        const messageInput = document.getElementById('message-input');
+        const typingIndicator = document.getElementById('typing-indicator');
+        const replyPreview = document.getElementById('reply-preview');
+        const replyName = document.getElementById('reply-name');
+        const replyText = document.getElementById('reply-text');
+        const cancelReply = document.getElementById('cancel-reply');
+        const micBtn = document.getElementById('mic-btn');
+        const recordingStatus = document.getElementById('recording-status');
+        const recordingTimer = document.getElementById('recording-timer');
+        const imageBtn = document.getElementById('image-btn');
+        const imageInput = document.getElementById('image-input');
+        const settingsBtn = document.getElementById('settings-btn');
+        const settingsModal = document.getElementById('settings-modal');
+        const closeSettings = document.getElementById('close-settings');
+        const saveSettings = document.getElementById('save-settings');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        // Initialize Lucide
+        lucide.createIcons();
+
+        // Auth State Listener
+        auth.onAuthStateChanged(user => {
+            loading.classList.add('hidden');
+            if (user) {
+                currentUser = user;
+                authScreen.classList.add('hidden');
+                chatApp.classList.remove('hidden');
+                updateUIWithUser();
+                loadMessages();
+                setupPresence();
+                setupTypingListener();
+            } else {
+                currentUser = null;
+                authScreen.classList.remove('hidden');
+                chatApp.classList.add('hidden');
+            }
+        });
+
+        // Auth Logic
+        let isLoginMode = true;
+        const authForm = document.getElementById('auth-form');
+        const authSwitch = document.getElementById('auth-switch');
+        const authTitle = document.getElementById('auth-title');
+        const authSubtitle = document.getElementById('auth-subtitle');
+        const authSwitchText = document.getElementById('auth-switch-text');
+        const authSubmit = document.getElementById('auth-submit');
+        const nameField = document.getElementById('name-field');
+
+        authSwitch.onclick = (e) => {
+            e.preventDefault();
+            isLoginMode = !isLoginMode;
+            authTitle.innerText = isLoginMode ? 'مرحباً بك مرة أخرى!' : 'إنشاء حساب جديد';
+            authSubtitle.innerText = isLoginMode ? 'نحن سعداء جداً برؤيتك مرة أخرى!' : 'انضم إلى كلان DN اليوم!';
+            authSwitchText.innerText = isLoginMode ? 'تحتاج إلى حساب؟' : 'لديك حساب بالفعل؟';
+            authSwitch.innerText = isLoginMode ? 'سجل الآن' : 'تسجيل الدخول';
+            authSubmit.innerText = isLoginMode ? 'تسجيل الدخول' : 'إنشاء حساب';
+            nameField.classList.toggle('hidden', isLoginMode);
+        };
+
+        authForm.onsubmit = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            const name = document.getElementById('auth-name').value;
+
+            try {
+                if (isLoginMode) {
+                    await auth.signInWithEmailAndPassword(email, password);
+                } else {
+                    const result = await auth.createUserWithEmailAndPassword(email, password);
+                    await result.user.updateProfile({ displayName: name });
+                    window.location.reload();
+                }
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        // UI Updates
+        function updateUIWithUser() {
+            document.getElementById('user-name').innerText = currentUser.displayName || 'User';
+            document.getElementById('user-avatar').src = currentUser.photoURL || 'https://picsum.photos/32/32';
+            document.getElementById('settings-name').value = currentUser.displayName || '';
+            document.getElementById('settings-avatar').src = currentUser.photoURL || 'https://picsum.photos/80/80';
+        }
+
+        // Messages Logic
+        function loadMessages() {
+            const messagesRef = db.ref('messages').limitToLast(50);
+            messagesRef.on('value', snapshot => {
+                messagesContainer.innerHTML = '';
+                const data = snapshot.val();
+                if (data) {
+                    Object.entries(data).forEach(([id, msg]) => {
+                        renderMessage(id, msg);
+                    });
+                    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                }
+            });
+        }
+
+        function renderMessage(id, msg) {
+            const isMe = msg.uid === currentUser.uid;
+            const div = document.createElement('div');
+            div.className = `flex gap-4 group hover:bg-[#32353b] p-1 px-4 transition-colors ${isMe ? '' : ''}`;
+            
+            let replyHtml = '';
+            if (msg.replyTo) {
+                replyHtml = `
+                    <div class="flex items-center gap-2 text-xs text-[#b9bbbe] mb-1 opacity-80">
+                        <div class="w-4 h-0.5 bg-[#4f545c] rounded"></div>
+                        <span class="font-bold">@${msg.replyTo.displayName}</span>
+                        <span class="truncate max-w-[200px]">${msg.replyTo.text}</span>
+                    </div>
+                `;
+            }
+
+            let contentHtml = '';
+            if (msg.imageUrl) {
+                contentHtml = `<img src="${msg.imageUrl}" class="max-w-xs rounded-lg mt-2 border border-[#26272d] cursor-pointer" onclick="window.open('${msg.imageUrl}')">`;
+            } else if (msg.audioUrl) {
+                contentHtml = `<audio controls class="mt-2 h-8 w-64"><source src="${msg.audioUrl}" type="audio/webm"></audio>`;
+            } else {
+                contentHtml = `<p class="text-[#dcddde] whitespace-pre-wrap">${msg.text}</p>`;
+            }
+
+            div.innerHTML = `
+                <img src="${msg.photoURL || 'https://picsum.photos/40/40'}" class="w-10 h-10 rounded-full mt-1 flex-shrink-0">
+                <div class="flex-1 min-w-0">
+                    ${replyHtml}
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-white hover:underline cursor-pointer">${msg.displayName}</span>
+                        <span class="text-[10px] text-[#72767d]">${new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                    </div>
+                    ${contentHtml}
+                    ${msg.isEdited ? '<span class="text-[10px] text-[#72767d] italic">(تم التعديل)</span>' : ''}
+                </div>
+                <div class="hidden group-hover:flex items-center gap-1 bg-[#36393f] border border-[#26272d] rounded px-1 h-8 shadow-lg self-start mt-1">
+                    <button onclick="setReply('${id}', '${msg.displayName}', '${msg.text.substring(0, 20)}...')" class="p-1 hover:bg-[#4f545c] rounded text-[#b9bbbe] hover:text-white"><i data-lucide="reply" class="w-4 h-4"></i></button>
+                    ${isMe ? `<button onclick="deleteMessage('${id}')" class="p-1 hover:bg-[#ed4245] rounded text-[#b9bbbe] hover:text-white"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+                </div>
+            `;
+            messagesContainer.appendChild(div);
+            lucide.createIcons();
+        }
+
+        window.setReply = (id, name, text) => {
+            replyingTo = { id, displayName: name, text };
+            replyName.innerText = name;
+            replyText.innerText = text;
+            replyPreview.classList.remove('hidden');
+            messageInput.focus();
+        };
+
+        cancelReply.onclick = () => {
+            replyingTo = null;
+            replyPreview.classList.add('hidden');
+        };
+
+        window.deleteMessage = (id) => {
+            if (confirm('هل أنت متأكد من حذف هذه الرسالة؟')) {
+                db.ref('messages/' + id).remove();
+            }
+        };
+
+        // Sending Logic
+        messageInput.onkeydown = (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+            updateTypingStatus();
+        };
+
+        async function sendMessage() {
+            const text = messageInput.value.trim();
+            if (!text && !replyingTo) return;
+
+            const msgData = {
+                text: text || 'رد',
+                uid: currentUser.uid,
+                displayName: currentUser.displayName || 'User',
+                photoURL: currentUser.photoURL || null,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+
+            if (replyingTo) {
+                msgData.replyTo = replyingTo;
+                replyingTo = null;
+                replyPreview.classList.add('hidden');
+            }
+
+            await db.ref('messages').push(msgData);
+            messageInput.value = '';
+            setTyping(false);
+        }
+
+        // Image Upload (ImgBB)
+        imageBtn.onclick = () => imageInput.click();
+        imageInput.onchange = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+                imageBtn.innerHTML = '<div class="animate-spin rounded-full h-5 w-5 border-2 border-white/30 border-t-white"></div>';
+                const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await res.json();
+                if (result.success) {
+                    await db.ref('messages').push({
+                        text: 'صورة',
+                        uid: currentUser.uid,
+                        displayName: currentUser.displayName || 'User',
+                        photoURL: currentUser.photoURL || null,
+                        timestamp: firebase.database.ServerValue.TIMESTAMP,
+                        imageUrl: result.data.url
+                    });
+                }
+            } catch (err) {
+                alert('فشل رفع الصورة');
+            } finally {
+                imageBtn.innerHTML = '<i data-lucide="plus-circle" class="w-6 h-6"></i>';
+                lucide.createIcons();
+            }
+        };
+
+        // Presence & Typing
+        function setupPresence() {
+            const userStatusRef = db.ref('presence/' + currentUser.uid);
+            db.ref('.info/connected').on('value', snap => {
+                if (snap.val() === false) return;
+                userStatusRef.onDisconnect().set({ status: 'offline' }).then(() => {
+                    userStatusRef.set({ status: 'online' });
+                });
+            });
+        }
+
+        let typingTimeout;
+        function updateTypingStatus() {
+            setTyping(true);
+            clearTimeout(typingTimeout);
+            typingTimeout = setTimeout(() => setTyping(false), 2000);
+        }
+
+        function setTyping(isTyping) {
+            db.ref('typing/' + currentUser.uid).set({
+                isTyping,
+                displayName: currentUser.displayName || 'User'
+            });
+        }
+
+        function setupTypingListener() {
+            db.ref('typing').on('value', snapshot => {
+                const data = snapshot.val();
+                const typers = [];
+                if (data) {
+                    Object.entries(data).forEach(([uid, val]) => {
+                        if (val.isTyping && uid !== currentUser.uid) {
+                            typers.push(val.displayName);
+                        }
+                    });
+                }
+                typingIndicator.innerText = typers.length > 0 ? `${typers.join(', ')} يكتب الآن...` : '';
+            });
+        }
+
+        // Settings Modal
+        settingsBtn.onclick = () => settingsModal.classList.remove('hidden');
+        closeSettings.onclick = () => settingsModal.classList.add('hidden');
+        
+        const avatarInput = document.getElementById('avatar-input');
+        const avatarTrigger = document.getElementById('avatar-upload-trigger');
+        avatarTrigger.onclick = () => avatarInput.click();
+
+        avatarInput.onchange = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('image', file);
+            try {
+                const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await res.json();
+                if (result.success) {
+                    document.getElementById('settings-avatar').src = result.data.url;
+                }
+            } catch (err) { alert('فشل رفع الصورة'); }
+        };
+
+        saveSettings.onclick = async () => {
+            const newName = document.getElementById('settings-name').value;
+            const newAvatar = document.getElementById('settings-avatar').src;
+            try {
+                await currentUser.updateProfile({
+                    displayName: newName,
+                    photoURL: newAvatar
+                });
+                alert('تم الحفظ بنجاح!');
+                window.location.reload();
+            } catch (err) { alert(err.message); }
+        };
+
+        logoutBtn.onclick = () => auth.signOut();
+
+        // Search Logic
+        document.getElementById('search-input').oninput = (e) => {
+            const term = e.target.value.toLowerCase();
+            const messages = messagesContainer.children;
+            for (let msg of messages) {
+                const text = msg.innerText.toLowerCase();
+                msg.style.display = text.includes(term) ? 'flex' : 'none';
+            }
+        };
+
+    </script>
+</body>
+</html>
